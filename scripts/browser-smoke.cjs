@@ -59,6 +59,7 @@ async function main(){
     await page.getByRole('button',{name:'대시보드',exact:true}).click();
     await page.getByRole('button',{name:'삼성전자 상세 보기'}).click();
     await page.getByRole('button',{name:'매수하기',exact:true}).click();
+    await page.getByRole('button',{name:/현금으로 매수/}).click();
     await page.getByRole('status').filter({hasText:'모의 주문이 체결됐어요.'}).waitFor();
     await page.getByRole('button',{name:'닫기',exact:true}).click();
     await page.getByRole('button',{name:'내 투자',exact:true}).click();

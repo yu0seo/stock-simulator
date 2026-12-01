@@ -7,7 +7,8 @@ from app.services.catalog import BY_SYMBOL, STOCKS, LESSONS, DIFFICULTIES
 from app.services.market import market
 from app.services.store import store
 from app.services.leaderboard import leaderboard
-from app.services.game import create_account, accrue, summary, trade, repay
+from app.services.game import create_account, accrue, summary, trade, repay, repay_credit
+from app.services import credit
 
 router=APIRouter()
 auth_attempts={}
@@ -30,6 +31,8 @@ class Order(BaseModel):
     symbol: str
     side: Literal['buy','sell']
     quantity: int = Field(gt=0,le=1000000,strict=True)
+    funding: Literal['cash','credit'] = 'cash'
+    preview_token: str = Field(default='',max_length=2000)
 
 class Repayment(BaseModel):
     amount: int = Field(gt=0,le=1000000000,strict=True)
@@ -51,7 +54,14 @@ def throttle(request):
 
 @router.get('/config')
 async def config():
-    return {'market_mode':source(),'auth_mode':'supabase' if settings.cloud_auth else 'local','financial_mode':'opendart' if settings.opendart_api_key else 'sample','initial_capital':settings.initial_capital,'game_days':settings.game_days,'difficulties':DIFFICULTIES,'market_open':await market.trading_open(),'poll_seconds':15}
+    # Basic game settings must be available even when the quote provider is down.
+    market_error=None
+    try:
+        market_open=await market.trading_open()
+    except HTTPException as exc:
+        market_open=False
+        market_error=str(exc.detail)
+    return {'market_mode':source(),'auth_mode':'supabase' if settings.cloud_auth else 'local','financial_mode':'opendart' if settings.opendart_api_key else 'sample','initial_capital':settings.initial_capital,'game_days':settings.game_days,'difficulties':DIFFICULTIES,'market_open':market_open,'market_error':market_error,'poll_seconds':15}
 
 @router.post('/auth/signup')
 async def signup(body:Credentials,request:Request,response:Response):
@@ -140,15 +150,38 @@ async def order(body:Order,user=Depends(current_user)):
     check_symbol(body.symbol)
     a,version=await active_account(user)
     quotes=await market.quotes()
-    if summary(a,quotes)['net_assets']<=0: raise HTTPException(400,'순자산이 0원 이하예요. 여정 결과를 확인해주세요.')
+    if body.side=='buy' and summary(a,quotes)['net_assets']<=0: raise HTTPException(400,'순자산이 0원 이하예요. 여정 결과를 확인해주세요.')
     q=next(q for q in quotes if q['symbol']==body.symbol)
     if q['price']<=0: raise HTTPException(400,'유효한 주문 가격이 없어요.')
     if settings.live_market:
         await market.check_trading_day(body.symbol,q)
     # No client-provided price is used. Toss never receives an actual order.
-    trade(a,body.symbol,body.side,body.quantity,q['price'])
+    if body.side=='buy' and body.funding=='credit':
+        credit.verify(body.preview_token,user['id'],version,body.symbol,body.quantity,q['price'])
+    trade(a,body.symbol,body.side,body.quantity,q['price'],body.funding)
     await store.save(user['id'],a,version)
     return {'message':'모의 주문이 체결됐어요.','price':q['price']}
+
+@router.post('/trades/preview')
+async def preview_order(body:Order,user=Depends(current_user)):
+    check_symbol(body.symbol)
+    if body.side!='buy' or body.funding!='credit': raise HTTPException(400,'신용융자 매수의 위험 안내만 조회할 수 있어요.')
+    a,version=await active_account(user)
+    quotes=await market.quotes()
+    if summary(a,quotes)['net_assets']<=0: raise HTTPException(400,'순자산이 0원 이하예요. 여정 결과를 확인해주세요.')
+    q=next(q for q in quotes if q['symbol']==body.symbol)
+    if q['price']<=0: raise HTTPException(400,'유효한 주문 가격이 없어요.')
+    if settings.live_market: await market.check_trading_day(body.symbol,q)
+    return credit.preview(user['id'],version,a,body.symbol,body.quantity,q['price'])
+
+@router.post('/credit/repay')
+async def pay_credit(body:Repayment,user=Depends(current_user)):
+    a,version=await store.account(user['id'])
+    if not a: raise HTTPException(400,'먼저 투자 여정을 시작해주세요.')
+    accrue(a)
+    repay_credit(a,body.amount)
+    await store.save(user['id'],a,version)
+    return {'ok':True}
 
 @router.post('/loans/repay')
 async def pay(body:Repayment,user=Depends(current_user)):

@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import hmac
 import json
@@ -11,6 +12,27 @@ from fastapi import HTTPException, Request, Response
 from app.core.config import settings
 
 class Store:
+    @staticmethod
+    def wrapped(data):
+        return isinstance(data,dict) and data.get('schema')==2 and 'campaign' in data
+
+    @staticmethod
+    def original_account(data):
+        """Read the original game's slot without changing the rework campaign."""
+        if not Store.wrapped(data):
+            return data
+        required={'difficulty','initial','cash','principal','rate','interest','accrued_at',
+                  'started_at','ends_at','rewards','positions','trades','completed','source'}
+        def original(value):
+            return isinstance(value,dict) and required.issubset(value) and isinstance(value['positions'],dict)
+        if 'original_account' in data:
+            saved=data['original_account']
+            return copy.deepcopy(saved) if original(saved) else None
+        for saved in reversed(data.get('archives',[])):
+            if original(saved):
+                return copy.deepcopy(saved)
+        return None
+
     @contextmanager
     def connect(self):
         Path(settings.database_path).parent.mkdir(parents=True,exist_ok=True)
@@ -109,7 +131,7 @@ class Store:
         response.delete_cookie('daega_session')
         response.delete_cookie('daega_refresh')
 
-    async def account(self,uid):
+    async def raw_account(self,uid):
         if settings.cloud_auth:
             rows=await self.cloud('/rest/v1/accounts?user_id=eq.'+uid+'&select=data,version',admin=True)
             return (rows[0]['data'],rows[0]['version']) if rows else (None,0)
@@ -117,7 +139,17 @@ class Store:
             r=db.execute('SELECT data,version FROM accounts WHERE user_id=?',(uid,)).fetchone()
             return (json.loads(r['data']),r['version']) if r else (None,0)
 
+    async def account(self,uid):
+        data,version=await self.raw_account(uid)
+        return self.original_account(data),version
+
     async def save(self,uid,data,version):
+        if version>0 and not self.wrapped(data):
+            saved,current_version=await self.raw_account(uid)
+            if current_version!=version:
+                raise HTTPException(409,'다른 요청이 먼저 처리됐어요. 새로고침 후 다시 시도해주세요.')
+            if self.wrapped(saved):
+                data={**saved,'original_account':copy.deepcopy(data)}
         if settings.cloud_auth:
             ok=await self.cloud('/rest/v1/rpc/save_account','POST',{'p_user_id':uid,'p_data':data,'p_version':version},admin=True)
             if not ok: raise HTTPException(409,'다른 요청이 먼저 처리됐어요. 새로고침 후 다시 시도해주세요.')
@@ -133,16 +165,19 @@ class Store:
     async def accounts(self):
         if settings.cloud_auth:
             rows=await self.cloud('/rest/v1/accounts?select=user_id,data,profiles(nickname)&limit=1000',admin=True)
-            return [{'id':r['user_id'],'nickname':r['profiles']['nickname'],'data':r['data']} for r in rows]
-        with self.connect() as db:
-            return [{'id':r['user_id'],'nickname':r['nickname'],'data':json.loads(r['data'])} for r in db.execute('SELECT a.*,u.nickname FROM accounts a JOIN users u ON u.id=a.user_id')]
+            rows=[{'id':r['user_id'],'nickname':r['profiles']['nickname'],'data':r['data']} for r in rows]
+        else:
+            with self.connect() as db:
+                rows=[{'id':r['user_id'],'nickname':r['nickname'],'data':json.loads(r['data'])} for r in db.execute('SELECT a.*,u.nickname FROM accounts a JOIN users u ON u.id=a.user_id')]
+        return [{**row,'data':data} for row in rows if (data:=self.original_account(row['data'])) is not None]
 
     async def ranking_accounts(self):
         rows=await self.accounts()
         if settings.shared_rankings and not settings.cloud_auth:
             remote=await self.cloud('/rest/v1/accounts?select=user_id,data,profiles(nickname)&limit=1000',admin=True)
             known={row['id'] for row in rows}
-            rows.extend({'id':r['user_id'],'nickname':r['profiles']['nickname'],'data':r['data']} for r in remote if r['user_id'] not in known)
+            rows.extend({'id':r['user_id'],'nickname':r['profiles']['nickname'],'data':data} for r in remote
+                        if r['user_id'] not in known and (data:=self.original_account(r['data'])) is not None)
         return rows
 
 store=Store()

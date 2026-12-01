@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import logging
 import math
 import time
@@ -39,7 +40,7 @@ class Leaderboard:
                     continue
                 if a['source']!=source: continue
                 try:
-                    a={**a}
+                    a=copy.deepcopy(a)
                     accrue(a)
                     value=summary(a,quotes)
                     if not all(math.isfinite(value[k]) for k in ('return_rate','net_assets')): raise ValueError('Nonfinite ranking')

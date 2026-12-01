@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     dart_business_year: str = ''
     initial_capital: int = 10_000_000
     game_days: int = 90
+    credit_collateral_ratio: float = 1.4
+    credit_annual_rate: float = 0.09
+    credit_limit_unit: int = 100000
     database_path: str = str(ROOT / 'backend/data/daega.sqlite3')
     model_config = SettingsConfigDict(env_file=ROOT / '.env', env_file_encoding='utf-8', extra='ignore')
 

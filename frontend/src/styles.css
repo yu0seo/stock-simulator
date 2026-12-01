@@ -18,3 +18,47 @@
 
 .cluster-company-list button,.cluster-legend button{min-height:32px}
 @media(max-width:760px){.cluster-chart{overflow-x:auto}.cluster-chart svg{min-width:560px}.cluster-axis,.cluster-label{font-size:16px}}
+/* Credit orders and separate debt summaries. */
+.debt-section{padding:18px 0;border-bottom:1px solid #edf0f6}
+.debt-section h3{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:#405678}
+.debt-section h3 span{font-size:11px;color:#7391c1;font-weight:500}
+.debt-section .detail-list{margin:7px 0 15px}
+.debt-panel .section-heading{flex-wrap:wrap}
+.debt-panel .detail-list dd{text-align:right;overflow-wrap:anywhere}
+.debt-totals dd{font-size:15px!important;color:#426cc4!important}
+.holding-funding{display:block;font-size:10px;color:#8c9bb1;margin-top:4px;white-space:nowrap}
+.interest-breakdown{font-size:10px!important;margin:8px 0 16px!important}
+.sell-funding>span{font-size:10px;color:#8492a8}
+.sell-funding .segmented{margin:8px 0 14px}
+.sell-funding .segmented button{font-size:10px}
+.credit-max{font-size:10px;margin:9px 0 0}
+.credit-overlay{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:20px;background:#152b4b73;backdrop-filter:blur(4px)}
+.modal-backdrop:has(.credit-overlay){z-index:140}
+.credit-dialog{position:relative;width:500px;max-width:100%;max-height:calc(100dvh - 40px);overflow:auto;background:#fff;border:1px solid #e5ebf5;border-radius:17px;padding:30px;box-shadow:0 22px 80px #12274638}
+.credit-dialog h2{font-size:23px!important;line-height:1.5!important;color:#344a6c}
+.credit-close{position:absolute;right:12px;top:12px}
+.funding-choice{width:100%;display:flex;align-items:center;gap:16px;text-align:left;padding:20px 16px;border:1px solid #e1e8f5;border-radius:11px;margin:12px 0;color:#456fc2;background:#fafcff}
+.funding-choice:not(:disabled):hover{background:#f0f5ff;border-color:#96b1e4}
+.funding-choice>span{flex:1;min-width:0}
+.funding-choice strong{display:block;font-size:14px;color:#3b5379}
+.funding-choice small{display:block;font-size:11px;color:#8595ad;margin-top:7px;line-height:1.6}
+.funding-choice:disabled{opacity:.45;cursor:not-allowed}
+.credit-warning-icon{display:flex;width:49px;height:49px;align-items:center;justify-content:center;background:#fff2df;color:#bf8037;border-radius:14px;margin-bottom:16px}
+.credit-loss{padding:20px;border:1px solid #f2d9ce;border-radius:11px;background:#fff5ef;margin:20px 0}
+.credit-loss>span{font-size:12px;color:#9e6b56}
+.credit-loss>strong{display:block;font-size:29px;color:#d2655e;letter-spacing:-1px;margin:8px 0}
+.credit-loss p{font-size:12px;color:#9b7669;line-height:1.8;margin:0}
+.credit-loss b{color:#ba5b51}
+.credit-loss p+p{margin-top:8px}
+.credit-funding-breakdown{display:flex;align-items:center;gap:12px;padding:16px;background:#f3f7ff;border:1px solid #e3eafa;border-radius:10px;color:#7e98c3}
+.credit-funding-breakdown>div{flex:1;min-width:0}
+.credit-funding-breakdown span{font-size:11px}
+.credit-funding-breakdown strong{display:block;color:#456baf;font-size:18px;margin-top:6px;overflow-wrap:anywhere}
+.credit-dialog .detail-list>div{font-size:11px;gap:18px;padding:10px 0}
+.credit-dialog .detail-list dd{text-align:right}
+.credit-explanation{font-size:11px;line-height:1.9;color:#8491a5}
+.credit-ack{margin:18px 0!important;align-items:flex-start!important;line-height:1.8}
+.credit-ack input{margin-top:3px;flex-shrink:0}
+.credit-actions{display:flex;gap:10px}
+.credit-actions>.btn{flex:1;padding:12px 8px;font-size:12px}
+@media(max-width:600px){.credit-overlay{padding:12px}.credit-dialog{padding:26px 20px;max-height:calc(100dvh - 24px)}.credit-dialog h2{font-size:21px!important}.funding-choice{gap:11px;padding:17px 12px}.debt-panel .tag{font-size:9px}.credit-actions{gap:7px}}
